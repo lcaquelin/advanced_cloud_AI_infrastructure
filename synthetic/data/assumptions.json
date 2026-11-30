@@ -1,0 +1,52 @@
+{
+  "seed": 7,
+  "weeks": 8,
+  "customers": 2000,
+  "churn_risk_beta": [
+    2,
+    3
+  ],
+  "model_noise_sd": 0.05,
+  "value_eur_median": 100,
+  "value_eur_sigma": 0.5,
+  "order_prob_per_week": 0.6,
+  "late_prob": 0.12,
+  "rainy_friday_late_orders": 300,
+  "delay_mean_min": 15,
+  "prior_late_30d_prob": 0.15,
+  "weekly_budget_eur": 2000,
+  "apology_cap_eur": 800,
+  "coupon_eur": 8,
+  "free_delivery_eur": 3.9,
+  "retention_min_risk": 0.5,
+  "held_out_share": 0.2,
+  "coupon_uplift_by_risk": [
+    [
+      0.0,
+      0.3,
+      0.0
+    ],
+    [
+      0.3,
+      0.8,
+      0.1
+    ],
+    [
+      0.8,
+      1.01,
+      0.02
+    ]
+  ],
+  "apology_uplift": {
+    "message": 0.01,
+    "free_delivery": 0.02,
+    "voucher_5": 0.03,
+    "voucher_10": 0.05
+  },
+  "late_harm": 0.06,
+  "redemption_prob": {
+    "loyal": 0.6,
+    "at_risk": 0.35
+  },
+  "rainy_friday": false
+}
