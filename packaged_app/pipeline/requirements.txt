@@ -1,0 +1,5 @@
+duckdb==2.0.0
+pyarrow==26.0.1
+psycopg[binary]==3.3.8
+xgboost-cpu==2.1.4
+numpy==2.2.6

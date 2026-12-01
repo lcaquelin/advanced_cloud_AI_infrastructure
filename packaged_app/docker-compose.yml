@@ -1,0 +1,152 @@
+# Popote, group 7: one weekly budget, two gestures (card D, the late-delivery apology + card C, the coupon budget).
+# Built from lab 2 (the data layer and its nightly pipeline), with one more step after decide.py.
+# Start:  docker compose up -d --build --wait     then open http://localhost:8000
+# Stop:   docker compose down        (the volumes stay; "down -v" deletes them)
+#
+#   courier app --POST /events--> ingest --one transaction--> db (Postgres: orders, deliveries, decisions, gestures)
+#   pipeline (the nightly jobs, 01:00): db --load--> minio (the lake) --tests, features, score--> decisions (db)
+#        --gestures.py--> gestures (db): apologies within the cap, then retention coupons with what is left
+#   pipeline at 17:30: send.py --POST /push (key = customer + week)--> push (the phone push provider, stand-in)
+#   desk (8000): the page marketing opens. The ONLY published port: every other box is private, by name.
+#
+# The world (customers, their orders and deliveries, the churn model) is ../world, mounted read-only.
+name: popote-group7
+
+x-env: &paris
+  TZ: Europe/Paris   # logs in Paris time
+
+x-db: &db_url
+  DATABASE_URL: postgresql://popote:${DB_PASSWORD:-popote-local-only}@db:5432/popote
+
+services:
+  db:
+    # The transactional database (Postgres 16): the source of truth. On the first start of an EMPTY volume:
+    # the world's tables and seed, lab 2's tables we keep (db/10_pipeline.sql), then ours (db/20_gestures.sql).
+    image: postgres:16-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139
+    environment:
+      POSTGRES_DB: popote
+      POSTGRES_USER: popote
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-popote-local-only}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ../world/db/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ../world/db/02_seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+      - ./db/10_pipeline.sql:/docker-entrypoint-initdb.d/10_pipeline.sql:ro
+      - ./db/20_gestures.sql:/docker-entrypoint-initdb.d/20_gestures.sql:ro
+      - ../world/data:/world/data:ro
+    cpus: 1
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "popote", "-d", "popote"]
+      start_period: 120s
+      start_interval: 1s
+      interval: 30s
+
+  minio:
+    # The bucket: the lake (Parquet by day), written by the nightly load, read by features and score.
+    # Private: no published port. The password is a local practice one, not a secret.
+    image: chainguard/minio@sha256:3c60a2a8c4d33409a9bc7a623a7fcbfb4605adc3d89422d2f53b3f673a6e5597
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: popote
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-popote-local-only}
+    volumes:
+      - bucket_data:/data
+    # No healthcheck: the image has no shell or curl. start.sh retries the first night if the bucket is late.
+
+  ingest:
+    # The courier app's webhook (lab 2): POST /events moves a delivery forward, each event_id kept once.
+    # It is how a late delivery enters the product (the rainy-Friday drill goes through it). Private here:
+    # in the cloud it would be the one other public door, for the courier app only.
+    build: ./ingest
+    environment:
+      <<: [*paris, *db_url]
+      CHURN_URL: ""   # no live churn box: scores are computed at night
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8030/health')"]
+      start_period: 60s
+      start_interval: 1s
+      interval: 30s
+
+  pipeline:
+    # The nightly jobs (load, tests, features, score, decide, gestures) and send.py at 17:30. On its first
+    # start it runs the night of 6 Nov (start.sh); healthy once that night is done (about a minute).
+    # No door: nobody calls it. Run a job by hand: docker compose exec pipeline python run_all.py --today 2026-11-06
+    build: ./pipeline
+    init: true
+    cpus: 1
+    environment:
+      <<: [*paris, *db_url]
+      S3_ENDPOINT: minio:9000
+      MINIO_ROOT_USER: popote
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-popote-local-only}
+      PUSH_URL: http://push:8090
+      INGEST_URL: http://ingest:8030
+      # The rule (PLAN.md, DECISIONS.md D1 to D5): change one, then rerun the night.
+      WEEKLY_BUDGET_EUR: ${WEEKLY_BUDGET_EUR:-2000}
+      APOLOGY_CAP_EUR: ${APOLOGY_CAP_EUR:-800}
+      APOLOGY_RISK_THRESHOLD: ${APOLOGY_RISK_THRESHOLD:-0.5}
+      HELD_OUT_SHARE: ${HELD_OUT_SHARE:-0.20}
+      MAX_SCORE_AGE_HOURS: ${MAX_SCORE_AGE_HOURS:-24}
+    volumes:
+      - ../world:/world:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      minio:
+        condition: service_started
+      ingest:
+        condition: service_healthy
+      push:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/ready"]
+      start_period: 300s
+      start_interval: 2s
+      interval: 30s
+
+  push:
+    # A stand-in for the phone push provider (Firebase, APNs): keeps each message once per key. Private.
+    build: ./push
+    environment:
+      <<: *paris
+    volumes:
+      - push_data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8090/health')"]
+      start_period: 30s
+      start_interval: 1s
+      interval: 30s
+
+  desk:
+    # The page marketing opens every morning: the week, the budget split, the guardrails, what was sent.
+    # Read-only. The same image as the pipeline, another command. The ONE published port.
+    build: ./pipeline
+    command: ["python", "desk.py"]
+    environment:
+      <<: [*paris, *db_url]
+      PUSH_URL: http://push:8090
+      WEEKLY_BUDGET_EUR: ${WEEKLY_BUDGET_EUR:-2000}
+      APOLOGY_CAP_EUR: ${APOLOGY_CAP_EUR:-800}
+      APOLOGY_RISK_THRESHOLD: ${APOLOGY_RISK_THRESHOLD:-0.5}
+      HELD_OUT_SHARE: ${HELD_OUT_SHARE:-0.20}
+      MAX_SCORE_AGE_HOURS: ${MAX_SCORE_AGE_HOURS:-24}
+    volumes:
+      - ../world:/world:ro
+    ports:
+      - "127.0.0.1:${DESK_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      start_period: 60s
+      start_interval: 1s
+      interval: 30s
+
+volumes:
+  db_data:       # the database: orders, scores, gestures. "docker compose down -v" deletes it.
+  bucket_data:   # the lake. Same.
+  push_data:     # what the push provider already sent. Same.

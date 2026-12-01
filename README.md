@@ -33,7 +33,7 @@ your-repo/
 
 | Part | Owner |
 | --- | --- |
-| `packaged_app/` (the product and its README) | ........ |
+| `packaged_app/` (the product and its README) | Miguel Negron |
 | `docs/BUSINESS.md` (and `PLAN.md`) | ........ |
 | `docs/ARCHITECTURE.md` and `docs/CLOUD.md` | ........ |
 | `docs/OPERATIONS.md` | ........ |
