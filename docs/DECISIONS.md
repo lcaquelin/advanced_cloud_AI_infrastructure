@@ -154,3 +154,17 @@ nightly job's success and in "coupons sent per day" dropping to 0.
 
 **With ten times more customers.** Same rule; the nightly run gets longer, so the alert must fire before
 17:30, not the next morning.
+
+### D6 · Crash-safe outbox and `customer_id-w{week}` idempotency key prevent duplicate gestures
+
+Date and session: 1 Dec (Operations). Written by: Saumya Joshi.
+
+**The decision.** Every gesture is written to the decisions table as `pending` with a unique key (`customer_id-w{week}`) before calling `notify`, and only marked `sent` after confirmation.
+
+**The options we dropped.** Send first, record after: a crash between send and record causes a retry to send a duplicate gesture. Record-only without a key: cannot safely retry failed batches.
+
+**Our number.** `measure.py`, table 1: `0` double gestures every week across all 8-week runs (normal and rainy-Friday).
+
+**What breaks first.** A crash right after `notify` succeeds but before `sent` is recorded leaves a `pending` row; on retry, the `customer_id-w{week}` key (or log reconciliation) blocks the duplicate.
+
+**With ten times more customers.** Same pattern scales horizontally; if we move to Level 2 (real-time apologies), the outbox feeds a worker queue with the same idempotency key.
