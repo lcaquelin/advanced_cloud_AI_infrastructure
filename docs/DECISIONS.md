@@ -155,16 +155,29 @@ nightly job's success and in "coupons sent per day" dropping to 0.
 **With ten times more customers.** Same rule; the nightly run gets longer, so the alert must fire before
 17:30, not the next morning.
 
-### D6 · Crash-safe outbox and `customer_id-w{week}` idempotency key prevent duplicate gestures
+### D6 · Crash-safe outbox: the gesture is written first, sent with its key, then marked sent
 
 Date and session: 1 Dec (Operations). Written by: Saumya Joshi.
 
-**The decision.** Every gesture is written to the decisions table as `pending` with a unique key (`customer_id-w{week}`) before calling `notify`, and only marked `sent` after confirmation.
+**The decision.** The night writes every gesture in the `gestures` table as `decided`, with a unique key
+`customer_id-wYYYYMMDD` (customer + week). At 17:30 `send.py` pushes it with that key, and only then marks the
+row `sent`. The push provider keeps one message per key: a second push with the same key is answered
+"duplicate" and never reaches the phone.
 
-**The options we dropped.** Send first, record after: a crash between send and record causes a retry to send a duplicate gesture. Record-only without a key: cannot safely retry failed batches.
+**The options we dropped.** Record first as sent, then push: a crash in between loses the gesture (it says
+sent, nothing was pushed). Push without a key: a crash between the push and the record makes the retry send
+it twice. Our choice sends at least once on our side and exactly once on the phone: the key decides, not our
+code.
 
-**Our number.** `measure.py`, table 1: `0` double gestures every week across all 8-week runs (normal and rainy-Friday).
+**Our number.** The crash drill on `packaged_app`: `send.py` killed right after push 20, before recording it;
+the rerun pushed the 469 others and the provider refused 1 duplicate: 489 messages for 489 gestures. With the
+provider down, `send.py` stopped after 3 failures in a row with exit code 1, marked nothing sent, and the next
+run sent all 281.
 
-**What breaks first.** A crash right after `notify` succeeds but before `sent` is recorded leaves a `pending` row; on retry, the `customer_id-w{week}` key (or log reconciliation) blocks the duplicate.
+**What breaks first.** The key only protects within a week: the same customer can rightly get a gesture next
+week. And if the provider lost its record of keys, a rerun could send twice; we would see it as 0 duplicates
+refused after a crash on the desk.
 
-**With ten times more customers.** Same pattern scales horizontally; if we move to Level 2 (real-time apologies), the outbox feeds a worker queue with the same idempotency key.
+**With ten times more customers.** Same pattern: the send moves to a queue with several workers (D4), each
+push keeping the gesture's key, so any retry stays harmless. With Level 2 (real-time apologies), the apology
+worker uses the same key.
