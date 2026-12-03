@@ -93,5 +93,5 @@ arrives the next day, not at delivery; in exchange, no new real-time service.
 | S3 | the held-out group gives us the A/B test | a held-out group on apologies is a business choice | held-out on retention only |
 | S4 | queue, outbox, idempotency key | a crash between send and record | decision written before send, with a key |
 | S5 | the chatbot can grant a gesture as a tool | the bot giving more than the rule | Level 3 only, capped per customer and per day |
-| S6 | | | |
-| S7 | | | |
+| S6 | the cloud bill: managed services that scale to zero, one public door, one account per box | a churn model that ages without anyone noticing; a machine left on all weekend; a store with a public door | plan the cloud box by box: all sleeps but the database, with max instances and a budget alert; retrain on a schedule |
+| S7 | clocks are not dependencies: one DAG, an atomic write, a freshness check; containers, Postgres and Parquet lower lock-in | the worst failures look green; a lift-and-shift with no bill; files and talk that disagree | a cloud-agnostic plan with a provider section; the readiness checklist answered for every box; figures re-measured before sending |

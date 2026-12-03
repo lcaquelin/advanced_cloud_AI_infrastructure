@@ -38,7 +38,7 @@ reads everything on the desk (http://localhost:8000).
 | Failure | How we see it (the alert) | What the customer sees | First action, and who does it |
 | --- | --- | --- | --- |
 | 1. **30-hour-old churn scores** (the scoring step failed) | `gestures.py` raises "STALE SCORES" and "NO RETENTION TONIGHT"; both on the desk | **No retention coupon that night.** Late customers still get their apology, sized by the delay only: 10 to 20 min late gets a 0 EUR message, more than 20 min a 5 EUR voucher (D5). Drill: 0 coupons, 2 alerts, apologies unchanged at 96.70 EUR | **Saumya (Ops):** do not lower the age limit. Rerun the night once the scores are fresh: `docker compose exec pipeline python run_all.py --today <night>`. A rerun replaces only what is not sent yet (D8). On Friday (the closing night) it must be done before 17:30, or there are no coupons that week |
-| 2. **Rainy Friday: 300 late orders** in one evening | Apologies reach the **800 EUR cap**; alert "APOLOGY LIMIT REACHED" on the desk | Late customers are ranked by delay × churn risk: the top ones get their voucher, **the other 145 get a 0 EUR apology message** (nobody late gets nothing). Retention keeps its 1,200 EUR (150 coupons); the week totals exactly 2,000.00 EUR | **Saumya (Ops):** check on the desk that all five guardrails show 0 and the week is ≤ 2,000 EUR. Tell Carla (Business) how many got only a message, in case Margaux wants another split next week |
+| 2. **Rainy Friday: 300 late orders** in one evening | Apologies reach the **800 EUR cap**; alert "APOLOGY LIMIT REACHED" on the desk | Late customers are ranked by delay × churn risk: the top ones get their voucher, **the other 186 get a 0 EUR apology message** (nobody late gets nothing; re-measured on 3 Dec). Retention keeps its 1,200 EUR (150 coupons); the week totals exactly 2,000.00 EUR | **Saumya (Ops):** check on the desk that all five guardrails show 0 and the week is ≤ 2,000 EUR. Tell Carla (Business) how many got only a message, in case Margaux wants another split next week |
 | 3. **Crash between the push and the record** at 17:30 | `send.py` stops with a non-zero exit code; the rows not recorded stay `decided` | **Nothing twice.** Each push carries the key `customer_id-wYYYYMMDD`; when the row is sent again, the push provider answers "duplicate" and keeps one message. Drill: crash after push 20, the rerun pushed 469 and the provider refused 1: 489 messages for 489 gestures | **Saumya (Ops):** rerun `docker compose exec pipeline python send.py`. Same if the provider was down: `send.py` stops after 3 failures in a row and exits with code 1, nothing is marked sent, and the next run sends everything (281 of 281 in our drill) |
 
 Two more we drilled: a **guardrail breach** (an apology planted on an on-time order) rolls the night back
@@ -71,14 +71,16 @@ week unless it is rerun before Friday 17:30.
 ## At ×10
 
 - **What breaks first:** the budget, not a box. In the surge drill (300 late deliveries in 1.5 s through
-  `ingest`, the night in 0.1 s) no box suffered; the 800 EUR cap did, and 145 late customers got only a
+  `ingest`, the night in 0.1 s) no box suffered; the 800 EUR cap did, and 186 late customers got only a
   message. At ×10 the cap and the budget must grow with the customers (D7).
-- **The first box to suffer:** `pipeline`. It runs on one CPU and loads a year of orders every night
-  (8.5 s today), so that time grows with the orders. Then the 17:30 send: one push after the other (281 in
+- **The first box to suffer:** `pipeline`. It runs on one CPU. The load is already incremental (8.5 s for a year of orders on the
+  first start, then only the new days: a whole night reruns in 1.5 to 2.2 s), but the features step reads every
+  order each night, so that time grows with the orders. Then the 17:30 send: one push after the other (281 in
   2.7 s today), so about 2,800 pushes at ×10, and the provider's rate limit becomes the risk. We did not
   measure ×10.
 - **What we change:**
-  1. Load only the new day's orders, not the whole year, every night.
+  1. Compute the features from the new days only (each customer's profile updated, not rebuilt from a year of
+     orders): the load already works that way.
   2. Send in waves through a queue with several workers (D4), each push keeping the same key, so a retry stays
      harmless.
   3. The indexes the night needs already exist: `orders (customer_id)`, `gestures` primary key

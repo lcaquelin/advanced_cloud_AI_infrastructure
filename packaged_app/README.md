@@ -50,7 +50,7 @@ Port 8000 already used? Set another one first: `DESK_PORT=8100 docker compose up
 
    300 orders are placed on Fri 30 Oct evening. They are delivered late through `ingest` (the courier app's
    webhook), then the night runs again. On the desk:
-   - apologies stop at the 800 EUR cap, and 145 customers get a 0 EUR message instead of a voucher (an alert says so);
+   - apologies stop at the 800 EUR cap, and 186 customers get a 0 EUR message instead of a voucher (an alert says so);
    - retention keeps its 1,200 EUR (150 coupons);
    - the week totals exactly 2,000 EUR, and every guardrail holds.
 3. **The crash between send and record.** Run the 17:30 send, which dies after the 20th push before recording
