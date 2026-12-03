@@ -81,8 +81,8 @@ arrives the next day, not at delivery; in exchange, no new real-time service.
 | --- | --- |
 | Miguel Negron | `packaged_app/` |
 | Carla Chaume | `docs/BUSINESS.md` (and this PLAN.md) |
-| ........ | `docs/ARCHITECTURE.md` and `docs/CLOUD.md` |
-| ........ | `docs/OPERATIONS.md` |
+| Louise Caquelin | `docs/ARCHITECTURE.md` and `docs/CLOUD.md` |
+| Saumya Joshi | `docs/OPERATIONS.md` |
 
 ---
 
