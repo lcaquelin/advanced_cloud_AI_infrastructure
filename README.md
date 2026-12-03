@@ -58,4 +58,4 @@ answers the question on it at the oral. The curveballs are prepared as a group; 
 | --- | --- | --- |
 | Mon 16 Nov | `PLAN.md` sent | `docs/BUSINESS.md`, first decisions |
 | Mon 30 Nov |  `PLAN.md`, `synthetic/`, `DECISIONS.md` D1 to D5 | product, operations, architecture |
-| Wed 2 Dec | `docs/BUSINESS.md`, `docs/OPERATIONS.md` + D6, `packaged_app/` (Level 1) | `docs/ARCHITECTURE.md`, `docs/CLOUD.md`, the 3 oral slides |
+| Wed 2 Dec | `docs/BUSINESS.md`, `docs/OPERATIONS.md` + D6, `packaged_app/` (Level 1) + D7, D8 | `docs/ARCHITECTURE.md`, `docs/CLOUD.md`, the 3 oral slides |

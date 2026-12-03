@@ -5,10 +5,11 @@ Owner: shared. Each member writes the decisions of their part (the name is on ea
 Two parts: **our numbers** first (what we measured), then **one entry per decision** (why we chose it). The
 decisions point at the numbers instead of repeating them.
 
-A number counts only if we measured it and say where. The numbers below come from our synthetic run
-(`synthetic/`, seed 7, 8 weeks, 2,000 customers a week): the course world has no coupon data, so we simulate it
-with an effect we planted (assumptions in `synthetic/README.md`). Variants are run by changing one line of
-`ASSUMPTIONS` in `generate.py`.
+A number counts only if we measured it and say where. The numbers of the two modules come from our synthetic
+run (`synthetic/`, seed 7, 8 weeks, 2,000 customers a week): the course world has no coupon data, so we simulate
+it with an effect we planted (assumptions in `synthetic/README.md`). Variants are run by changing one line of
+`ASSUMPTIONS` in `generate.py`. The numbers of the whole product are measured on `packaged_app/`, on the course
+world's real deliveries.
 
 ---
 
@@ -42,15 +43,37 @@ before we can say the coupon works. We learn slowly.
 
 ### The whole product
 
-To fill on `packaged_app/` (product owner).
+Measured on `packaged_app/`, on the course world. Real deliveries, not synthetic: the week Fri 30 Oct to Thu
+5 Nov, closed by the night of Fri 6 Nov. Measured by Miguel Negron.
 
 | What we measured | Value | Where and how | Date |
 | --- | --- | --- | --- |
-| memory of all boxes at rest (`docker stats`) |  |  |  |
-| one nightly run end to end (scores, apologies, coupons) |  |  |  |
-| under a surge (Control Room Traffic panel, x5 or x20) |  |  |  |
+| first start, from a fresh copy | 114 s to build (no cache, base images already downloaded) + 21 s to start, first night included | `docker compose build --no-cache`, then `up -d --wait` | 1 Dec |
+| memory of all boxes at rest | about 355 MiB: minio 221, ingest 45, db 43, desk 30, push 14, pipeline 2 | `docker stats --no-stream` | 1 Dec |
+| one nightly run end to end (load, tests, features, score, decide, gestures) | 10.2 s on the first night (loading 33,364 orders: 8.5 s), 1.5 to 2.2 s on a rerun; the gestures step itself: 0.1 s | pipeline logs (`run_all.py`) | 1 Dec |
+| a normal week, real deliveries (540 orders, 47 late by more than 10 min) | 44 late customers: 96.70 EUR of apologies (25 got only a 0 EUR message); 237 coupons (1,896 EUR), 57 held out; 1,992.70 EUR of 2,000 | the desk, after the first start (the closing night alone, catching up the week) | 1 Dec |
+| the same week, night by night (Sat 31 Oct to Fri 6 Nov) | 44 late customers again, but 86.70 EUR of apologies; 239 coupons. One customer late twice got the first order's 0 EUR message, not the second's 10 EUR (one gesture a week) | `gestures.run()` for each night, in the pipeline box | 1 Dec |
+| the push provider down at 17:30 | `send.py` stops after 3 failures in a row (11.7 s) and exits with code 1; nothing marked sent; the next run sent all 281 | `docker compose stop push`, `send.py`, start, `send.py` | 1 Dec |
+| the late customers' churn risk, against the 0.5 threshold of D3 | 44 late customers: 15 under 0.1, 15 from 0.1 to 0.2, 9 from 0.2 to 0.3, 4 from 0.3 to 0.4, 1 from 0.4 to 0.5, none above. Threshold 0.3: apologies 115.60 EUR (3 vouchers of 10 EUR); 0.2: 153.40 EUR (8); 0.5: 96.70 EUR (1) | `APOLOGY_RISK_THRESHOLD` on `gestures.py` | 1 Dec |
+| all the drills at once (`drill.py check`) | 5 of 5 PASS in 8 s, twice in a row: normal week, 300 late orders, crash, stale scores, back to the plain week | `docker compose exec pipeline python drill.py check` | 1 Dec |
+| a guardrail broken on purpose (an apology planted on an on-time order) | the night raised "no apology without a late order (1)" and rolled back: nothing written | a bad row inserted, then the night | 1 Dec |
+| under a surge: 300 late deliveries in one evening | 300 events through `ingest` in 1.3 to 1.5 s, all `201`; the night again in 0.1 s: apologies 800 EUR (cap), 145 capped to a 0 EUR message, retention 1,200 EUR (150 coupons), total 2,000.00 | `drill.py rainy-friday` | 1 Dec |
+| crash between send and record | crash after push 20; the rerun pushed 469 and the provider refused 1 duplicate: 489 messages for 489 gestures | `send.py --crash-after 20`, then `send.py` | 1 Dec |
+| scores 30 hours old | 0 coupons, 2 alerts (stale scores, no retention tonight). Apologies sized by the delay only: 96.70 EUR on the normal week, the same as with scores (no late customer is at risk); 800 EUR with the rainy-Friday orders, plus a 3rd alert (cap reached for 19) | `drill.py stale` | 1 Dec |
 
-Which box is the first to suffer, and how did you see it? ........
+What surprised us:
+- **Apologies are much cheaper on real data than in the simulation:** 96.70 EUR against 256 to 379 EUR. The world
+  has fewer orders (540 a week against about 1,200), though more of them late (8.7 % against 5 to 7 %). But above
+  all, **no late customer is "at risk"**: their mean churn score is 0.16 (0.59 for everyone), and none reaches 0.5.
+  They ordered recently, and recency drives the model. So the risk-based sizing of D3 never fires on real data:
+  the 10 EUR voucher and the free deliveries came only from repeated delays. D3's 0.5 threshold needs another look.
+- **The model scores more customers at risk than the simulation assumed:** 1,199 of 2,000 at 0.5 or more. The
+  budget, not the list of eligible customers, decides how many coupons go out.
+
+Which box is the first to suffer, and how did you see it? None did in the surge drill: 300 events in 1.5 s, and
+the night in 0.1 s. **The budget is what breaks first**: the cap binds, and 145 late customers get only a
+message (the desk's alert). Among the boxes, `pipeline` grows with the customers: one CPU, and the load step
+already takes 8.5 s for a year of orders. We did not measure ×10.
 
 ---
 
@@ -101,8 +124,9 @@ held-out to 10 % and give more coupons, at the same precision.
 
 Date and session: 16 Nov (PLAN.md), confirmed 30 Nov. Written by: Carla Chaume.
 
-**The decision.** Under 10 min: nothing. 10 to 20 min: free delivery if churn risk >= 0.5. Over 20 min: 5 EUR,
-10 EUR if risk >= 0.5. A 2nd late order within 30 days moves the customer up one level.
+**The decision.** 10 min or less: nothing. 11 to 20 min: free delivery if churn risk >= 0.5, otherwise an apology
+message with no voucher (0 EUR). Over 20 min: 5 EUR, 10 EUR if risk >= 0.5. A 2nd late order within 30 days moves
+the customer up one level (a 0 EUR message becomes a free delivery).
 
 **The options we dropped.** A gesture for every delay: expensive, and customers learn to expect it. Only
 at-risk customers: a loyal customer 40 minutes late gets nothing and becomes at risk. A fixed gesture: too
@@ -181,3 +205,59 @@ refused after a crash on the desk.
 **With ten times more customers.** Same pattern: the send moves to a queue with several workers (D4), each
 push keeping the gesture's key, so any retry stays harmless. With Level 2 (real-time apologies), the apology
 worker uses the same key.
+
+### D7 · The week runs Friday to Thursday: apologies every night against the weekly cap, coupons on the closing night
+
+Date and session: 1 Dec, building `packaged_app/`. Written by: Miguel Negron.
+
+**The decision.** Every night, `gestures.py` answers the week's late orders that have no gesture yet, within
+what is left of the 800 EUR cap. The night of Friday closes the week (Fri to Thu): it gives the coupons what the
+apologies left, and they are sent at 17:30, before the weekend's orders. Gestures are read from the database (the
+truth), not the lake.
+
+**The options we dropped.** Everything once a week: a customer delivered late on Saturday would wait 6 days for
+an apology. Coupons every night with a seventh of the budget: a rainy Friday could no longer take from that
+week's coupons, so the cap would protect nothing, and the held-out group would be 8 customers a night. Reading
+late orders from the lake: an order delivered after the nightly load would be missed, and the rainy-Friday
+orders would trip lab 2's volume test.
+
+**Our number.** The whole product: a normal week spends 96.70 EUR on apologies and 1,896 EUR on 237 coupons;
+on the rainy Friday the cap binds at 800 EUR and retention keeps 1,200 EUR. A missed night is caught up: run
+night by night or as the closing night alone, the same 44 late customers are answered.
+
+**What breaks first.** Three things, all visible on the desk:
+- **A second late order in the same week gets nothing more.** Night by night, one customer got a 0 EUR message
+  for a first, small delay, then nothing for a 10 EUR one two days later (86.70 EUR against 96.70 EUR when the
+  week is decided at once). One gesture a week wins over "repeated delays move up one level" inside a week.
+- **A failed closing night means no coupons that week.** The next night belongs to the next week, so it must be
+  rerun before Friday 17:30.
+- **A late order after the coupons are sent** has only what the budget has left: 3.90 EUR in our drill, so 257
+  customers got a message (alert "APOLOGY LIMIT REACHED").
+
+**With ten times more customers.** About 440 late customers and 2,400 coupons a week: the same steps, but the
+cap and budget must grow with them, and 17:30 sends in waves (D4).
+
+### D8 · One night = one transaction, checked before the commit; a rerun replaces only what is not sent
+
+Date and session: 1 Dec (Thomas's drills: 300 late orders, 30-hour-old scores). Written by: Miguel Negron.
+
+**The decision.** The night writes every gesture in one transaction and runs the five guardrails before the
+commit: a breach rolls the night back, and nothing is sent. The primary key (customer, week) is the rule
+"never two gestures in a week", enforced by the database itself. Rerunning a night replaces only its unsent
+apologies, and its retention block (coupons and held-out) only while no coupon of the week is out. The send
+side, the crash between send and record, is D6.
+
+**The options we dropped.** Guardrails checked by a report the next morning: the money is already promised.
+Checking in the code only: a bug in the code is exactly what a guardrail must catch, so the database checks
+the week as it is about to be committed. Deleting and rewriting the whole night on a rerun: we did that first,
+and a rerun after 17:30 deleted the 57 held-out customers, so the comparison group was gone. Found while
+measuring, fixed before the commit.
+
+**Our number.** An apology planted on an on-time order: the night raised "no apology without a late order (1)"
+and wrote nothing. Five guardrails, 0 breaches in every drill. A rerun after sending keeps the 57 held-out rows.
+
+**What breaks first.** A guardrail that fires stops the whole night, apologies included: the late customers
+wait a day. The run's exit code and the missing night on the desk show it.
+
+**With ten times more customers.** One transaction for about 2,800 rows is still small (0.1 s today). The
+guardrail queries read one week: still small.
