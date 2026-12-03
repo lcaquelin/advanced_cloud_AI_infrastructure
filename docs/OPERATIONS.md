@@ -21,7 +21,7 @@ reads everything on the desk (http://localhost:8000).
 | Night duration and 17:30 send duration | The night must be committed long before 17:30 | `run_all.py` and `send.py` logs | Night: 10.2 s on the first night (8.5 s of it loading a year of orders), 1.5 to 2.2 s after; the gestures step 0.1 s. Send: 281 pushes in 2.7 s |
 | Nightly success and weekly spend | Every night runs; 2,000 EUR/week, 800 EUR/week apology cap | `gesture_nights` (one row per night: apology EUR, retention EUR, alerts) and the desk's budget bar | Normal week: 96.70 EUR apologies + 1,896 EUR retention = 1,992.70 EUR. Rainy Friday: apologies stop at 800 EUR |
 | Duplicates refused by the push provider | Each one is a crash or a rerun that the key caught | The desk ("duplicate(s) refused"), `push` `/stats` | No new ones on a normal day; +1 after the crash drill (the counter adds up over time) |
-| Cost per day | Stays under the CTO's 300 EUR/month cap | `[TBD: Louise's CLOUD.md monthly bill ÷ 30]` | `[TBD: Louise's daily cost]` (< 10 EUR/day) |
+| Cost per day | Stays under the CTO's 300 EUR/month cap | In the cloud: the billing report, and a budget alert at 50/90/100 % of 25 USD a month (CLOUD.md) | About 0.31 USD a day: 9.45 USD a month ÷ 30, Google Cloud prices read 3 Dec 2026 (CLOUD.md; planned, not deployed) |
 
 ## Our promise
 

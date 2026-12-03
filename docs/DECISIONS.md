@@ -261,3 +261,69 @@ wait a day. The run's exit code and the missing night on the desk show it.
 
 **With ten times more customers.** One transaction for about 2,800 rows is still small (0.1 s today). The
 guardrail queries read one week: still small.
+
+### D9 · In the cloud: a cloud-agnostic plan, Google Cloud first; everything sleeps except one small managed Postgres
+
+Date and session: 3 Dec (S6 and S7: the cloud and its bill). Written by: Louise Caquelin.
+
+**The decision.** The six boxes move as they are, from the same container images, onto generic bricks every
+provider sells: container jobs started by a scheduler (`pipeline`), container services that scale to zero
+(`desk`, `ingest`), one managed PostgreSQL (`db`), object storage through the S3 API (the lake). On Google Cloud:
+Cloud Run jobs and services, Cloud Scheduler, Cloud SQL (the smallest shared-core size, `db-f1-micro`), Cloud
+Storage, in `europe-west1`. Only the database stays on all month. Details and the bill: [CLOUD.md](CLOUD.md).
+
+**The options we dropped.**
+- **One rented machine running the compose file as it is** (lift-and-shift): the cheapest to set up, but we would
+  patch, back up and restart it ourselves, and it bills every hour even at 3 a.m. with nobody ordering.
+- **Kubernetes, a managed orchestrator or a provider's own data services** (GKE, managed Airflow, BigQuery,
+  Pub/Sub): built for many teams and much more traffic than a 10-second nightly batch for 2,000 customers. Managed
+  Airflow alone is about 230 EUR a month (S7), most of the 300 EUR budget, and each provider-specific service is a
+  rewrite the day we leave.
+- **A database that sleeps like the rest:** the courier's events arrive all day, so the database must answer all
+  day.
+
+**Our number.** At rest, our database used 43 MiB of memory; the night takes 10.2 s at most, the send 2.7 s
+(this file, "The whole product"). That is why the smallest database and two short jobs a day are enough. On Google's
+pricing pages (read 3 Dec 2026): **about 9.45 USD a month**, about 80 % of it the database (7.67 USD); the jobs and
+services stay inside Cloud Run's free tier. About 3 % of the 300 EUR budget (CLOUD.md).
+
+**What breaks first.** The always-on database, the one box that does not sleep: if it is down, every box stops
+(ARCHITECTURE.md). `db-f1-micro` is not covered by the Cloud SQL SLA (pricing page, read 3 Dec
+2026). Our promise tolerates an hour of downtime (the night must end before 06:00, the send runs at 17:30), as
+long as the courier app retries. We would see it in the night job's failure alert. Second: a real push provider
+does not refuse a second push with the same key as our stand-in does, so a crash between a push and its record
+could ring a phone twice (CLOUD.md).
+
+**With ten times more customers.** The same bricks. The jobs get more CPU and memory (`pipeline` is the first box
+to slow down, OPERATIONS.md), the send goes out in waves (D4), and the database moves up one size if the night's
+load slows down.
+
+### D10 · Two public doors, each closed in its own way; everything else private
+
+Date and session: 3 Dec (S6: one public front door, least privilege). Written by: Louise Caquelin.
+
+**The decision.** In the cloud, only two boxes have an address on the internet. `desk` is closed by identity: the
+provider checks the reader's account before the request reaches our container (IAP on Cloud Run), and only
+marketing's and Margaux's accounts get in. `ingest` is open to the courier app only, which sends a shared secret
+with each event. The database, the lake and the pipeline have no public address, and each box runs with its own
+account and only the rights its job needs.
+
+**The options we dropped.**
+- **`desk` public with no login:** the page shows customers' names and what each one got: anyone with the URL
+  could read them. A store with a public door is a leak waiting to happen (S6).
+- **`desk` reachable only through a VPN:** invisible from the internet, but a VPN to set up, pay for every hour and
+  keep running, for a page read once a day by a few people; and if the VPN is down, nobody sees the week.
+- **`ingest` behind a provider login:** the courier app is a partner's system, not a person with a Google account.
+  A shared secret is what it can send.
+
+**Our number.** None measured: we deploy nothing. On the laptop the same split already holds: one published port
+(`desk`, on `127.0.0.1`), every other box reached by name only (ARCHITECTURE.md).
+
+**What breaks first.** A leaked shared secret: anyone could fake late deliveries and trigger apologies (within the
+800 EUR cap of D1). We would see a jump of late orders on the desk. The secret lives in Secret Manager only, so
+changing it takes a minute and no redeploy by hand. For `desk`, the risk left is a stolen marketing account.
+`ingest` does not check a secret yet: one header check to add before the contract check (CLOUD.md).
+
+**With ten times more customers.** The same two doors. More readers of the desk means more accounts in the access
+list, not another design. If the desk ever let someone change something (the budget, the split), we would
+reconsider the VPN.
