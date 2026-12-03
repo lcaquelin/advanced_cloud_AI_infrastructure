@@ -79,6 +79,16 @@ def key_of(customer_id, week_end):
     return f"{customer_id}-w{week_end:%Y%m%d}"
 
 
+def apology_priority(row):
+    """Sort key for a row of LATE_SQL: the largest delay x churn risk first, then the customer id.
+
+    A stale or missing score counts as a risk of 0.5, the same value the row's stored priority uses.
+    """
+    customer_id, _order_id, delay, _prior_late, score, _scored_at, fresh = row
+    risk = score if fresh else 0.5
+    return -(delay * risk), customer_id
+
+
 LATE_SQL = """
 WITH late AS (
     SELECT o.order_id, o.customer_id, o.placed_at, d.delivered_min - d.promised_min AS delay
@@ -124,9 +134,11 @@ GUARDRAILS = [
     ("no apology without a late order",
      "SELECT count(*) FROM gestures g JOIN deliveries d USING (order_id) WHERE g.week_end = %(end)s "
      "AND g.family = 'apology' AND (d.status <> 'delivered' OR d.delivered_min - d.promised_min <= %(late)s)"),
+    # The score must have been fresh when the coupon was decided (decided_at), not when the check runs:
+    # the desk runs these queries again later, and comparing with now() would flag every coupon after 24 h.
     ("no coupon on a stale or low score",
      "SELECT count(*) FROM gestures WHERE week_end = %(end)s AND gesture = 'coupon_8' AND decided_on = %(today)s "
-     "AND (score < %(min_risk)s OR scored_at <= now() - (%(hours)s * interval '1 hour'))"),
+     "AND (score < %(min_risk)s OR scored_at <= decided_at - (%(hours)s * interval '1 hour'))"),
     ("one gesture per customer per week",   # the primary key already refuses it: checked anyway, for the desk
      "SELECT count(*) FROM (SELECT customer_id FROM gestures WHERE week_end = %(end)s GROUP BY 1 "
      "HAVING count(*) > 1) x"),
@@ -167,7 +179,7 @@ def run(today=None, quiet=False):
         limit = min(APOLOGY_CAP, BUDGET - kept_retention)
         late = cur.execute(LATE_SQL, p).fetchall()
         spent = spent_before
-        ranked = sorted(late, key=lambda r: (-(r[2] * (r[3] if r[6] else 0.5)), r[0]))
+        ranked = sorted(late, key=apology_priority)
         capped = 0
         for cid, order_id, delay, prior_late, score, scored_at, fresh in ranked:
             risk = score if fresh else None

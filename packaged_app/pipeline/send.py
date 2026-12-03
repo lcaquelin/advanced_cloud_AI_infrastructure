@@ -12,6 +12,7 @@ Just before a retention coupon: skip anyone who ordered since the night that dec
 profile of session 1): they are not leaving, the 8 EUR would be wasted.
 """
 import argparse
+import http.client
 import json
 import os
 import sys
@@ -59,7 +60,9 @@ def run(crash_after=None):
                 continue
             try:
                 answer = push(key, cid, TEXTS[gesture].format(order_id=order_id, delay_min=delay))
-            except (urllib.error.URLError, TimeoutError) as e:   # left 'decided': the next run tries again
+            # Left 'decided': the next run tries again. A connection cut while reading the answer may hide a
+            # push that did arrive: the retry carries the same key, so the provider answers "duplicate".
+            except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException) as e:
                 counts["failed"] += 1
                 in_a_row += 1
                 print(f"send: push failed for {key}: {e}; it stays 'decided' for the next run")

@@ -5,10 +5,11 @@ Owner: shared. Each member writes the decisions of their part (the name is on ea
 Two parts: **our numbers** first (what we measured), then **one entry per decision** (why we chose it). The
 decisions point at the numbers instead of repeating them.
 
-A number counts only if we measured it and say where. The numbers below come from our synthetic run
-(`synthetic/`, seed 7, 8 weeks, 2,000 customers a week): the course world has no coupon data, so we simulate it
-with an effect we planted (assumptions in `synthetic/README.md`). Variants are run by changing one line of
-`ASSUMPTIONS` in `generate.py`.
+A number counts only if we measured it and say where. The numbers of the two modules come from our synthetic
+run (`synthetic/`, seed 7, 8 weeks, 2,000 customers a week): the course world has no coupon data, so we simulate
+it with an effect we planted (assumptions in `synthetic/README.md`). Variants are run by changing one line of
+`ASSUMPTIONS` in `generate.py`. The numbers of the whole product are measured on `packaged_app/`, on the course
+world's real deliveries.
 
 ---
 
@@ -123,8 +124,9 @@ held-out to 10 % and give more coupons, at the same precision.
 
 Date and session: 16 Nov (PLAN.md), confirmed 30 Nov. Written by: Carla Chaume.
 
-**The decision.** Under 10 min: nothing. 10 to 20 min: free delivery if churn risk >= 0.5. Over 20 min: 5 EUR,
-10 EUR if risk >= 0.5. A 2nd late order within 30 days moves the customer up one level.
+**The decision.** 10 min or less: nothing. 11 to 20 min: free delivery if churn risk >= 0.5, otherwise an apology
+message with no voucher (0 EUR). Over 20 min: 5 EUR, 10 EUR if risk >= 0.5. A 2nd late order within 30 days moves
+the customer up one level (a 0 EUR message becomes a free delivery).
 
 **The options we dropped.** A gesture for every delay: expensive, and customers learn to expect it. Only
 at-risk customers: a loyal customer 40 minutes late gets nothing and becomes at risk. A fixed gesture: too

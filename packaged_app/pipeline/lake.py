@@ -7,14 +7,14 @@ language, so the same code would read Amazon S3. You do not need to edit this fi
     lake/features/date=2026-11-07/part-0.parquet   what the pipeline computes: one row per customer
     lake/scores/date=2026-11-07/part-0.parquet
 
-Used inside the pipeline box (the bucket is minio:9000 on the private network) and by the notebook on
-your laptop (the bucket's door, 127.0.0.1:8020). pyarrow talks to the bucket, DuckDB runs the SQL on
-what pyarrow reads: nothing to download at run time.
+Used inside the pipeline box only: the bucket is minio:9000 on the private network, with no published
+port in this product. pyarrow talks to the bucket, DuckDB runs the SQL on what pyarrow reads: nothing
+to download at run time.
 
     python lake.py folders            the day folders of lake/orders
     python lake.py compare 2026-11-06 one day vs all days, with DuckDB
     python lake.py files 2026-11-06   the files of one day's folder, and their rows
-    python lake.py wipe               empty the lake (the notebook's start_clean)
+    python lake.py wipe               empty the lake
 """
 import json
 import os
@@ -30,7 +30,8 @@ import pyarrow.fs as pafs  # noqa: E402
 import pyarrow.parquet as pq  # noqa: E402
 
 BUCKET = "lake"
-# Inside the box: S3_ENDPOINT=minio:9000. On your laptop: the door, 127.0.0.1:MINIO_PORT (8020).
+# Inside the box: S3_ENDPOINT=minio:9000 (docker-compose.yml). The fallback is lab 2's laptop door
+# (127.0.0.1:MINIO_PORT), which this product does not publish.
 ENDPOINT = os.environ.get("S3_ENDPOINT") or f"127.0.0.1:{os.environ.get('MINIO_PORT', '8020')}"
 DAYS = ds.partitioning(pa.schema([("date", pa.string())]), flavor="hive")   # date=2026-11-05 -> a column
 
