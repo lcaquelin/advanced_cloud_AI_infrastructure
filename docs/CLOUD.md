@@ -66,7 +66,7 @@ ourselves would save real money is the database: see the decisions table below.
 | marketing, Margaux | open the desk | anything else |
 | the four of us | read the logs and the bill; change the infrastructure through the infrastructure file | delete the database by hand (two people only, and through the file) |
 
-Drawing: [`cloud-network.excalidraw`](cloud-network.excalidraw), PNG export: ![Cloud network](cloud-network.png)
+Drawing: [`diagrams/cloud-network.excalidraw`](diagrams/cloud-network.excalidraw), PNG export: ![Cloud network](diagrams/cloud-network.png)
 
 ## Scale to zero, cold starts
 
@@ -79,7 +79,7 @@ Drawing: [`cloud-network.excalidraw`](cloud-network.excalidraw), PNG export: ![C
 - **Must stay on:** the database. It cannot sleep: events arrive all day, and a managed database bills every hour
   it runs, busy or not. That is our one always-on line, so it is the biggest one.
 - **Why not keep one copy of `desk` warm (minimum one instance)?** It would remove the morning cold start and bill
-  one instance all month. A second of waiting, once a day, for one reader, is not worth a monthly line.
+  one instance all month. One cold start a day, for one reader, is not worth a monthly line.
 
 ## What keeps us cloud-agnostic (and what would tie us down)
 
@@ -151,7 +151,7 @@ infrastructure file, not by hand in the console.
 | Decision | Technical price | Financial price | Business price |
 | --- | --- | --- | --- |
 | Managed bricks everywhere | less control over settings and maintenance windows | the always-on database is the biggest line | nobody on call at night for machines |
-| Scale to zero for the three containers | a cold start for the first caller | almost nothing when idle | marketing may wait about a second in the morning (not measured) |
+| Scale to zero for the three containers | a cold start for the first caller | almost nothing when idle | marketing waits one cold start in the morning: not measured for our images (churn's: 0.4 s, 1.2 s on a second try, S6) |
 | One always-on managed PostgreSQL, the smallest size | one machine: if it is down, everything stops (ARCHITECTURE.md) | one fixed monthly line | events from the courier app are lost only if it does not retry |
 | `desk` closed by identity, no VPN | each reader needs an account we manage | 0: IAP's basic features are free, and it runs on the Cloud Run service directly, no load balancer | customer names are visible only to marketing |
 | A shared secret for `ingest` | a header check to add, and a secret to rotate | none | an unknown caller cannot fake late deliveries, so cannot trigger apologies |
@@ -268,10 +268,6 @@ The CTO's question is not "will it fit" but "what stops it from growing": the gu
 **What we would NOT do with the headroom:** a second region, a minimum instance, a warehouse or a managed
 orchestrator (about 230 EUR a month for managed Airflow, S7): none of them buys anything a customer or Margaux would
 see at 2,000 customers. A small bill is not a reason to add boxes: each box is something more to watch.
-
-**What we would NOT do with the headroom:** a second region, a minimum instance, a warehouse or a managed
-orchestrator (about 230 EUR a month for managed Airflow, S7): none of them buys anything a customer or Margaux would
-see at 2,000 customers.
 
 ## How we would set it up (not done)
 

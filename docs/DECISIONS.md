@@ -57,7 +57,7 @@ Measured on `packaged_app/`, on the course world. Real deliveries, not synthetic
 | the late customers' churn risk, against the 0.5 threshold of D3 | 44 late customers: 15 under 0.1, 15 from 0.1 to 0.2, 9 from 0.2 to 0.3, 4 from 0.3 to 0.4, 1 from 0.4 to 0.5, none above. Threshold 0.3: apologies 115.60 EUR (3 vouchers of 10 EUR); 0.2: 153.40 EUR (8); 0.5: 96.70 EUR (1) | `APOLOGY_RISK_THRESHOLD` on `gestures.py` | 1 Dec |
 | all the drills at once (`drill.py check`) | 5 of 5 PASS in 8 s, twice in a row: normal week, 300 late orders, crash, stale scores, back to the plain week | `docker compose exec pipeline python drill.py check` | 1 Dec |
 | a guardrail broken on purpose (an apology planted on an on-time order) | the night raised "no apology without a late order (1)" and rolled back: nothing written | a bad row inserted, then the night | 1 Dec |
-| under a surge: 300 late deliveries in one evening | 300 events through `ingest` in 1.3 to 1.5 s, all `201`; the night again in 0.1 s: apologies 800 EUR (cap), 186 capped to a 0 EUR message (145 before the ranking fix of 3 Dec), retention 1,200 EUR (150 coupons), total 2,000.00 | `drill.py rainy-friday` | 1 Dec, rerun 3 Dec |
+| under a surge: 300 late deliveries in one evening | 300 events through `ingest` in 1.3 to 1.5 s, all `201`; the night again in 0.1 s: apologies 800 EUR (cap), 186 capped to a 0 EUR message, retention 1,200 EUR (150 coupons), total 2,000.00 | `drill.py rainy-friday` | 1 Dec; the 186 re-measured on 3 Dec on a fresh clone of `main`, after the ranking fix (145 before it) |
 | crash between send and record | crash after push 20; the rerun pushed 469 and the provider refused 1 duplicate: 489 messages for 489 gestures | `send.py --crash-after 20`, then `send.py` | 1 Dec |
 | scores 30 hours old | 0 coupons, 2 alerts (stale scores, no retention tonight). Apologies sized by the delay only: 96.70 EUR on the normal week, the same as with scores (no late customer is at risk); 800 EUR with the rainy-Friday orders, plus a 3rd alert (cap reached for 19) | `drill.py stale` | 1 Dec |
 
@@ -73,7 +73,8 @@ What surprised us:
 Which box is the first to suffer, and how did you see it? None did in the surge drill: 300 events in 1.5 s, and
 the night in 0.1 s. **The budget is what breaks first**: the cap binds, and 186 late customers get only a
 message (the desk's alert). Among the boxes, `pipeline` grows with the customers: one CPU, and the load step
-already takes 8.5 s for a year of orders. We did not measure ×10.
+took 8.5 s to load a year of orders on the first start (later nights load only the new days), and the features
+step reads every order each night. We did not measure ×10.
 
 ---
 
@@ -231,8 +232,9 @@ night by night or as the closing night alone, the same 44 late customers are ans
   week is decided at once). One gesture a week wins over "repeated delays move up one level" inside a week.
 - **A failed closing night means no coupons that week.** The next night belongs to the next week, so it must be
   rerun before Friday 17:30.
-- **A late order after the coupons are sent** has only what the budget has left: 3.90 EUR in our drill, so 257
-  customers got a message (alert "APOLOGY LIMIT REACHED").
+- **A late order after the coupons are sent** has only what the budget has left: 7.30 EUR in our drill (re-measured
+  on 3 Dec on a fresh clone of `main`), so one 5 EUR voucher, and 257 late customers got a message (alert "APOLOGY
+  LIMIT REACHED").
 
 **With ten times more customers.** About 440 late customers and 2,400 coupons a week: the same steps, but the
 cap and budget must grow with them, and 17:30 sends in waves (D4).

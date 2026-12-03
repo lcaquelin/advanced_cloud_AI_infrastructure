@@ -17,6 +17,37 @@ first. One gesture per customer per week, never over budget.
   `send.py` (pushes them at 17:30, with a key per customer and week so a rerun never sends twice). Batch, not real
   time (Level 1).
 
+## Run it (5 steps)
+
+You need Docker (Docker Desktop started) and nothing else. On a fresh clone of `main` (3 Dec): 48 s to build
+without cache, then 17 s to start; count 3 to 5 minutes if the base images (Postgres, MinIO, Python) must be
+downloaded first.
+
+1. Get the repository and go to the product's folder:
+   ```bash
+   git clone https://github.com/lcaquelin/advanced_cloud_AI_infrastructure.git
+   cd advanced_cloud_AI_infrastructure/packaged_app
+   ```
+2. Start everything with one command. It returns once the first night has run:
+   ```bash
+   docker compose up -d --build --wait
+   ```
+   Port 8000 already used (a course lab still running)? `DESK_PORT=8100 docker compose up -d --build --wait`,
+   then use port 8100 below.
+3. Open http://localhost:8000: the desk, the page marketing reads every morning. Expected: the week of Fri 30 Oct
+   to Thu 5 Nov, 1,992.70 EUR spent of 2,000 EUR, all five guardrails at 0.
+4. Check everything at once:
+   ```bash
+   docker compose exec pipeline python drill.py check
+   ```
+   Expected: `5 of 5 PASS` (a normal week, 300 late orders in one evening, a crash between send and record, stale
+   scores, back to the plain week). The same three things to try one by one, and what does not work yet:
+   [`packaged_app/README.md`](packaged_app/README.md).
+5. Stop and leave nothing behind:
+   ```bash
+   docker compose down -v
+   ```
+
 ## The repository
 
 ```
@@ -27,6 +58,7 @@ docs/ARCHITECTURE.md     the functional view, the system view, the detailed arch
 docs/DECISIONS.md        our numbers, then one record per trade-off
 docs/OPERATIONS.md       what we watch, the three likeliest failures, what ages
 docs/CLOUD.md            box by box in the cloud, the monthly bill
+docs/diagrams/           the drawings (.excalidraw sources and their PNG exports)
 synthetic/               simulated coupon data with a planted effect, and the measurement that finds it
 world/                   copied from the course, unchanged (the compose file reads it as ../world)
 ```
@@ -46,8 +78,8 @@ answers the question on it at the oral. The curveballs are prepared as a group; 
 ## Start here
 
 1. [`packaged_app/README.md`](packaged_app/README.md): start the product with one command, and three things to try.
-2. [`docs/BUSINESS.md`](docs/BUSINESS.md), then [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and
-   [`docs/OPERATIONS.md`](docs/OPERATIONS.md): the three parts of the oral.
+2. [`docs/BUSINESS.md`](docs/BUSINESS.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md),
+   [`docs/OPERATIONS.md`](docs/OPERATIONS.md), then [`docs/CLOUD.md`](docs/CLOUD.md): the four parts of the oral.
 3. [`docs/DECISIONS.md`](docs/DECISIONS.md): every trade-off, with our numbers.
 4. [`synthetic/README.md`](synthetic/README.md): our assumptions on coupons, to challenge.
 
@@ -59,3 +91,4 @@ answers the question on it at the oral. The curveballs are prepared as a group; 
 | Mon 16 Nov | `PLAN.md` sent | `docs/BUSINESS.md`, first decisions |
 | Mon 30 Nov |  `PLAN.md`, `synthetic/`, `DECISIONS.md` D1 to D5 | product, operations, architecture |
 | Wed 2 Dec | `docs/BUSINESS.md`, `docs/OPERATIONS.md` + D6, `packaged_app/` (Level 1) + D7, D8 | `docs/ARCHITECTURE.md`, `docs/CLOUD.md`, the 3 oral slides |
+| Thu 3 Dec | `docs/ARCHITECTURE.md` (with p95 measured on `packaged_app/`), `docs/CLOUD.md` (cloud-agnostic plan + Google Cloud, prices read on Google's pages: about 9.45 USD a month), three drawings in `docs/diagrams/`, D9, D10, cost per day in `docs/OPERATIONS.md` | the oral slides (PDF), everything sent by Thu 3 Dec 23:59 |

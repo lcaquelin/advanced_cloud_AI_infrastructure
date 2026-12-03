@@ -1,6 +1,8 @@
 # Architecture (on localhost)
 
-Owner: Louise Caquelin   Group: 7   Modules picked: card D (the late-delivery apology) + card C (the coupon
+Owner: Louise Caquelin   
+Group: 7   
+Modules picked: card D (the late-delivery apology) + card C (the coupon
 budget optimiser)
 
 Step 3 (the functional view) and step 5 (the boxes) of the method. Margaux's second question: what does your
@@ -37,9 +39,9 @@ The last-but-one row is the held-out group: the A/B test of session 3, on retent
 
 ## The system view (high level)
 
-![System view](system-view.png)
+![System view](diagrams/system-view.png)
 
-Source: [`system-view.excalidraw`](system-view.excalidraw) (open it on excalidraw.com).
+Source: [`diagrams/system-view.excalidraw`](diagrams/system-view.excalidraw) (open it on excalidraw.com).
 
 Six boxes, one public door. The courier app pushes delivery events to `ingest`; every night `pipeline` scores
 every customer and decides the week's gestures; at 17:30 `pipeline` sends them to the phone push provider
@@ -48,9 +50,9 @@ the night computes on.
 
 ## The detailed architecture (low level)
 
-![Detailed architecture](detailed-architecture.png)
+![Detailed architecture](diagrams/detailed-architecture.png)
 
-Source: [`detailed-architecture.excalidraw`](detailed-architecture.excalidraw).
+Source: [`diagrams/detailed-architecture.excalidraw`](diagrams/detailed-architecture.excalidraw).
 
 The drawing shows exactly the six services of `packaged_app/docker-compose.yml`, nothing more.
 
